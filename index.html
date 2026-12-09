@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Persona-Interviews</title>
+<link rel="preload" href="alliance-Light.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Alliance No.1";src:url("alliance-Light.woff2") format("woff2");font-weight:100 450;font-display:swap}
+@font-face{font-family:"Alliance No.1";src:url("alliance-Medium.woff2") format("woff2");font-weight:451 900;font-display:swap}
+/* VOICE: warm, respektvoll, direkt – ein Befragungsraum, kein Spielzeug
+   IDEA: Kartei mit Steckbrief-Karten + Interview-Kabine
+   PICTURE: große symbolische Porträts aus wenigen flachen Formen
+   COLOUR+TYPE: Grau als Grund, Ultramarin-Leiste, Rot für Anruf, Gelb als Akzent; Alliance No.1 (Light/Medium)
+   LAYOUT: Kartei links, Gespräch rechts; mobil Kartei als Leiste oben */
+:root{color-scheme:light;--bg:#e0dcdd;--ink:#16173d;--mut:#55546a;--line:#cbc6c8;--card:#eeebec;--co:#2021a0;--co2:#3547b3;--coi:#fff;--acc:#e2c43f;--red:#c2151b;--me:#cdd3f0;--side:#cfcacc}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alliance No.1",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+b,strong{font-weight:400}
+h1,h2,h3,h4,.cname,.empty b{font-weight:500}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;height:100dvh}
+.side{background:var(--side);color:var(--ink);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.side h1{font-size:26px;line-height:1.05;margin:0;padding:22px 20px 4px;font-weight:800}
+.side p{margin:0;padding:0 20px 14px;font-size:14px;opacity:.8}
+.list{overflow-y:auto;padding:0 12px 16px;display:flex;flex-direction:column;gap:6px}
+.pi{border-radius:14px}
+.pi.open{background:rgba(22,23,61,.06)}
+.prow{display:flex;align-items:center;gap:4px}
+.pc{flex:1;display:flex;gap:12px;align-items:center;background:transparent;border:0;border-radius:14px;padding:8px 10px;text-align:left;color:inherit;min-height:44px}
+.arr{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:none;color:inherit;display:grid;place-items:center}
+.arr:hover{background:rgba(22,23,61,.08)}
+.arr svg{width:18px;height:18px;transition:transform .2s}
+.arr[aria-expanded=true] svg{transform:rotate(180deg)}
+.pd{padding:4px 12px 14px 14px;font-size:14px}
+h4{margin:12px 0 6px;font-size:13px;font-weight:700;opacity:.75}
+.facts{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+.facts li{padding-left:14px;position:relative}
+.facts li::before{content:"–";position:absolute;left:0;color:var(--acc)}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hi{display:flex;gap:6px;align-items:center;border:1px solid rgba(127,127,127,.35);border-radius:12px;padding:2px 4px 2px 10px}
+.hi button.open{flex:1;text-align:left;border:0;background:none;padding:6px 0;min-height:40px;color:inherit;font-size:14px}
+.hi small{display:block;opacity:.7;font-size:13px}
+.x{border:0;background:none;color:inherit;opacity:.7;min-width:44px;min-height:44px;font-size:13px}
+.none{margin:0;opacity:.7}
+.pc:hover{background:rgba(22,23,61,.06)}
+.pc[aria-current=true]{background:#b9b3b6;color:#16173d}
+.pc svg{width:46px;height:46px;flex:none;border-radius:50%}
+.pc b{display:block;font-size:16px;font-weight:400}.pc small{font-size:13px;opacity:.75}
+.ctxbtn{margin:auto 12px 14px;background:rgba(22,23,61,.07);border:0;border-radius:12px;padding:10px 12px;color:var(--ink);text-align:left;font-size:14px;min-height:44px}
+@media(max-width:760px){.app{grid-template-columns:104px minmax(0,1fr)}.side h1{font-size:14px;padding:14px 10px 8px}.side p{display:none}.list{padding:0 6px 10px;gap:4px}.arr,.pd{display:none}.prow{display:block}.pc{width:100%;flex-direction:column;gap:5px;padding:8px 4px;text-align:center}.pc svg{width:40px;height:40px}.pc b{font-size:13px;line-height:1.2}.pc small{display:none}.ctxbtn{margin:auto 6px 10px;font-size:12px;padding:8px;text-align:center}}
+</style>
+<div class="app">
+<aside class="side">
+  <h1>Persona-Interviews</h1>
+  <p>Wählt eine Person und fragt sie aus, zu Alltag, Ästhetik oder eurem Prototyp.</p>
+  <nav class="list" id="list" aria-label="Personas"></nav>
+  <button class="ctxbtn" id="ctxOpen">Projektkontext bearbeiten</button>
+</aside>
+<style>
+.main{display:flex;flex-direction:column;overflow:hidden}
+.head{display:flex;gap:18px;align-items:center;padding:18px clamp(14px,3vw,32px);border-bottom:1px solid var(--line)}
+.head .big{width:clamp(64px,9vw,104px);height:clamp(64px,9vw,104px);flex:none;border-radius:50%}
+.head h2{margin:0;font-size:clamp(24px,3.4vw,38px);line-height:1.05;font-weight:800}
+.head .sub{color:var(--mut);font-size:15px}
+.hb{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 14px;min-height:44px;font-size:14px;font-weight:400}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.mob{display:none}@media(max-width:760px){.mob{display:inline-block}}
+@media(max-width:600px){.head{flex-wrap:wrap;gap:10px;padding:10px 12px}.head .big{width:48px;height:48px}.head h2{font-size:22px}.head .sub{font-size:13px}.hb{margin:0;justify-content:flex-start;width:100%;gap:6px}.btn{padding:6px 10px;font-size:12px;min-height:36px}.chat{padding:14px 10px}.msg{max-width:94%;font-size:15px;padding:9px 12px}.bar{padding:8px 10px max(8px,env(safe-area-inset-bottom))}.row{gap:6px}.ic{width:40px;height:40px}.row textarea{min-height:40px;padding:8px 12px}}
+</style>
+<main class="main">
+  <header class="head">
+    <div id="bigAv"></div>
+    <div><h2 id="pName"></h2><div class="sub" id="pSub"></div></div>
+    <div class="hb">
+      <button class="btn mob" id="infoBtn" aria-expanded="false">Steckbrief &amp; Interviews</button>
+      <button class="btn pri" id="callBtn" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="vertical-align:-3px;margin-right:6px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.3.2 2.5.57 3.6a1 1 0 0 1-.25 1z"/></svg>Anrufen</button>
+    </div>
+  </header>
+<style>
+.drawer{border-bottom:1px solid var(--line);padding:14px clamp(14px,3vw,32px);max-height:42vh;overflow-y:auto;background:var(--card)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+@media(min-width:761px){#infoD{display:none!important}}
+</style>
+  <section class="drawer" id="infoD" hidden></section>
+<style>
+.chat{flex:1;overflow-y:auto;padding:20px clamp(14px,3vw,32px);display:flex;flex-direction:column;gap:14px}
+.msg{max-width:min(680px,88%);padding:11px 15px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--me);border-bottom-right-radius:6px}
+.msg.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.msg img{display:block;max-width:220px;max-height:180px;border-radius:10px;margin-bottom:8px}
+.msg .tag{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.empty{margin:auto;text-align:center;color:var(--mut);max-width:440px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.sugg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+.err{align-self:center;color:var(--acc);font-size:14px}
+</style>
+  <div class="chat" id="chat" aria-live="polite"></div>
+<style>
+.bar{border-top:1px solid var(--line);padding:12px clamp(14px,3vw,32px) max(12px,env(safe-area-inset-bottom));background:var(--bg)}
+.prev{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;color:var(--mut)}
+.prev img{height:52px;border-radius:8px}
+.row{display:flex;gap:8px;align-items:flex-end}
+.row textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:11px 16px;font-size:16px;min-height:46px;max-height:160px}
+.ic{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.ic svg{width:22px;height:22px}
+.ic.send{background:var(--co2);color:#fff;border-color:var(--co2)}
+.ic.rec{background:var(--acc);color:#16173d;border-color:var(--acc)}
+.ic:disabled{opacity:.45;cursor:default}
+</style>
+  <div class="bar">
+    <div class="prev" id="prev" hidden><img id="prevImg" alt="Ausgewähltes Bild"><span>Bild wird mit der nächsten Frage gezeigt</span><button class="x" id="prevX" aria-label="Bild entfernen">✕</button></div>
+    <form class="row" id="form">
+      <label class="ic" id="imgLbl" title="Prototyp-Bild zeigen" hidden><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="file" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></svg></label>
+      <button type="button" class="ic" id="mic" hidden aria-label="Sprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <textarea id="inp" rows="1" placeholder="Frage stellen …" aria-label="Frage"></textarea>
+      <button class="ic send" id="send" aria-label="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </div>
+</main>
+</div>
+<style>
+.dlg{position:fixed;inset:0;background:rgba(10,12,20,.5);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg>div{background:var(--card);border-radius:18px;padding:22px;width:min(620px,100%);max-height:90vh;overflow:auto}
+.dlg h3{margin:0 0 6px;font-size:22px}
+.dlg p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.dlg textarea{width:100%;min-height:220px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;background:var(--bg)}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+</style>
+<div class="dlg" id="ctxD" hidden><div role="dialog" aria-modal="true" aria-labelledby="ctxT">
+  <h3 id="ctxT">Projektkontext</h3>
+  <p>Das wissen alle Personas über euer Projekt und euren Prototyp. Gilt fürs ganze Team.</p>
+  <textarea id="ctxIn"></textarea>
+  <div class="acts"><button class="btn" id="ctxCancel">Abbrechen</button><button class="btn pri" id="ctxSave">Speichern</button></div>
+</div></div>
+<style>
+.call{position:fixed;inset:0;z-index:8;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.cav{width:min(200px,42vw);aspect-ratio:1;border-radius:50%;position:relative;margin-bottom:8px}
+.cav svg{width:100%;height:100%;border-radius:50%;background:var(--card);display:block}
+.cav::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:4px solid var(--ink);opacity:0}
+.call[data-s=speak] .cav::after,.call[data-s=ring] .cav::after{animation:pulse 1.3s ease-out infinite}
+.call[data-s=listen] .cav::after{opacity:1;border-color:var(--co2)}
+@keyframes pulse{0%{transform:scale(.96);opacity:.85}100%{transform:scale(1.18);opacity:0}}
+.cname{font-size:clamp(32px,6vw,48px);font-weight:800;line-height:1.05}
+.cstat{font-size:17px;opacity:.85}
+.ctime{font-variant-numeric:tabular-nums;font-size:14px;opacity:.7}
+.ccap{max-width:560px;width:100%;min-height:4.8em;max-height:30vh;overflow:hidden;font-size:18px;line-height:1.45;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:flex-end;transition:opacity .7s}
+.ccap.over{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 3em);mask-image:linear-gradient(to bottom,transparent,#000 3em)}
+.ccap.gone{opacity:0}
+@media(max-width:600px){.call{gap:8px;padding:16px}.cav{width:min(140px,36vw)}.ccap{font-size:16px;max-height:24vh}.cb span.o{width:64px;height:64px}.cbtns{gap:28px}}
+.cbtns{display:flex;gap:36px;margin-top:10px}
+.cb{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px;background:none;border:0;color:var(--ink)}
+.cb span.o{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:var(--side);color:var(--ink)}
+.cb svg{width:30px;height:30px}
+.call[data-s=listen] #cMic span.o{background:var(--co2);color:#fff}
+.call[data-s=think] #cMic{opacity:.45}
+#cEnd span.o{background:var(--red);color:#fff}
+.chint{font-size:13px;opacity:.6;margin-top:6px}
+</style>
+<div class="call" id="call" hidden role="dialog" aria-modal="true" aria-labelledby="cName">
+  <div class="cav" id="cAv"></div>
+  <div class="cname" id="cName"></div>
+  <div class="cstat" id="cStatus" aria-live="polite"></div>
+  <div class="ctime" id="cTime">0:00</div>
+  <div class="ccap" id="cCap"></div>
+  <div class="cbtns">
+    <button class="cb" id="cMic" aria-label="Sprechen"><span class="o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span id="cMicT">Sprechen</span></button>
+    <button class="cb" id="cEnd" aria-label="Auflegen"><span class="o"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-3 0-5.8.8-8.2 2.3a1 1 0 0 0-.3 1.3l1.4 2.4a1 1 0 0 0 1.2.4l2.6-1a1 1 0 0 0 .6-.9V11a11 11 0 0 1 5.4 0v2.5a1 1 0 0 0 .6.9l2.6 1a1 1 0 0 0 1.2-.4l1.4-2.4a1 1 0 0 0-.3-1.3C17.8 9.8 15 9 12 9z"/></svg></span>Auflegen</button>
+  </div>
+  <div class="chint">Einfach reden – nach einer kurzen Pause geht deine Frage raus. Unterbrechen: irgendwo tippen oder Leertaste.</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+// ====== HIER EINTRAGEN (Supabase → Project Settings → API) ======
+const CFG={
+  SUPABASE_URL:"https://ytnsawnsgammnllsooas.supabase.co",
+  SUPABASE_ANON_KEY:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl0bnNhd25zZ2FtbW5sbHNvb2FzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjgzOTksImV4cCI6MjExMTYwNDM5OX0.-r-jT0cNUAHxRcMlvgs97lbT0VUwYb2xPzBV2pPHthw"
+};
+// ================================================================
+{
+const P=[
+{id:"birgit",name:"Birgit",age:82,place:"München",voice:"glassy",av:{e:"👵🏻",s:"#f1d3bd",h:"bob",hc:"#e9e6e1",c:"#1d2a5c",a:"pearls"},facts:["Weiblich, Witwe","Rentnerin, war Sekretärin","Hobbys: Buchclub, Shoppen","Freizeit: Kaffeeklatsch und Sektfrühstück","Umfeld: Münchner High Society","Gesundheit: leichte Demenz, Arthrose – will, dass es niemand merkt","Denkweise: konservativ, früher war alles besser, Image nach außen sehr wichtig, vertraut schwer","Werte: Familie, Respekt","Stil: klassisch, schick","Finanzen: fährt Porsche"]},
+{id:"pit",name:"Pit",age:38,place:"Stuttgart-West",voice:"buttery",av:{e:"🧔🏽‍♂️",s:"#e6b896",h:"beanie",hc:"#5a3b28",c:"#2f6b4f",a:"beard"},facts:["Männlich, verheiratet, zwei Kinder","Grafikdesigner in einer Designagentur","Hobbys: Rennrad, Altbauwohnung renovieren","Freizeit: Specialty Coffee","Umfeld: Hipster, Designer, junge Eltern","Gesundheit: topfit, sportlich","Denkweise: offen für Neues, schnell begeistert","Werte: Frieden, Gleichberechtigung, Nachhaltigkeit","Stil: sportlich, hip, Mütze über den Ohren","Finanzen: gibt zu viel Geld für Siebträger-Gadgets aus"]},
+{id:"rudi",name:"Rudi",age:62,place:"Ibbenbüren",voice:"rounded",av:{e:"👨🏼",s:"#e2a985",h:"short",hc:"#8a8580",c:"#9c5a1e",a:"mustache"},facts:["Männlich, verheiratet","Anlagenmechaniker, seit 40 Jahren im Handwerk","Hobbys: Technikkram, HiFi-Anlagen, früher Klettern","Umfeld: offener Umgang mit Nachbarn, geselliges Umfeld, Freundin","Gesundheit: Diabetes, hat sich etwas kaputt gearbeitet","Ziel: Dach ausbauen, am liebsten selbst","Motto: „Bist du nett, bin ich nett“","Mobilität: nicht der Fitteste, fährt viel Auto","Stil: schlichte Kleidung von etablierten Arbeitskleidungsmarken (Levi’s, Carhartt, Engelbert Strauss)","Finanzen: Mittelstand, aber alles wird teurer, früher konnte er sich mehr leisten"]},
+{id:"consti",name:"Consti",age:35,place:"Köln",voice:"airy",av:{e:"👩🏼",s:"#f0c7a4",h:"long",hc:"#b5713a",c:"#7a8a3a",a:"none"},facts:["Weiblich, ledig","Grundschullehrerin im Referendariat","Hobbys: Fahrrad fahren, Stricken","Umfeld: fertig Studierte im Ref","Gesundheit: Skoliose","Ziel: Verbeamtung","Einstellung: links","Problem: neigt zu übermäßigem Verantwortungsgefühl für ihre Schüler","Mobilität: Fahrrad, sportlich","Stil: Öko-Style","Finanzen: könnten besser sein"]},
+{id:"juergen",name:"Jürgen",age:74,place:"",voice:"rounded",av:{e:"👴🏽",s:"#e8b997",h:"side",hc:"#cfcac3",c:"#4a6fa5",a:"glasses"},facts:["Jürgen Fischer, männlich, verheiratet seit er 25 ist","Zwei Töchter (40, 38), ein Sohn (32), vier Enkel","Rentner, gelernter Kfz-Mechaniker, viel Freizeit","Skatrunde jeden Donnerstag, passt ab und zu auf die Enkel auf","Sonntagmorgens zu Nicole in die Bäckerei","Geht gelegentlich mit dem Hund seiner Tochter spazieren","Gesundheit: Arthrose und Gicht in den Fingergelenken","Eher stur bei neuen Ideen, wird aber von Enkeln und der Tochter mit Kreativjob an Neues herangeführt","Stil: Jeans, Hemd, dünner Pullover drüber, neuerdings Sneaker für die Gelenke","Finanzen: lebt im eigenen Haus, vor 45 Jahren selbst gebaut"]},
+{id:"miriam",name:"Miriam",age:42,place:"",voice:"airy",av:{e:"👩🏾",s:"#c99273",h:"bun",hc:"#2b1d16",c:"#a33a5a",a:"none"},facts:["Weiblich, verheiratet, zwei Töchter (10 und 8)","Rheuma seit ihrem 15. Lebensjahr","Seit das Rheuma schlimmer wurde arbeitsunfähig, steigt schrittweise im Homeoffice wieder ein"]},
+{id:"katrin",name:"Katrin",age:44,place:"Kassel",voice:"glassy",av:{e:"👩🏻",s:"#f2cfb3",h:"pony",hc:"#d1a35a",c:"#c8512e",a:"none"},facts:["Frau, verheiratet, zwei Töchter","Wohnt im Einfamilienhaus","Teilzeit-Sekretärin im Büro einer Maschinenbaufirma","Hobbys: Walking, Joggen, Reiten; Freizeit: Haushalt und Hobbys","Umfeld: nette Nachbarschaft und feste Clique","Gesundheit: Bluthochdruck und zittrige Gliedmaßen","Werte: konservativ, aufgeschlossen, schüchtern","Mobilität: uneingeschränkt, meist mit dem Auto","Kleidung: Jack Wolfskin, funktional","Finanzen: oberes Drittel"]},
+{id:"ewald",name:"Ewald",age:82,place:"Kassel",voice:"buttery",av:{e:"👴🏻",s:"#ebc3a6",h:"bald",hc:"#e4e1dc",c:"#55443a",a:"glasses"},facts:["Mann, verwitwet","Vier Töchter, acht Enkel; wohnt im Zweifamilienhaus","Rentner, war Chef einer Maschinenbaufirma","Hobbys: Mühle und Schach","Freizeit: Spaziergänge, Fernsehen, mit den Enkeln basteln","Umfeld: Töchter, Enkel und Nachbarn","Gesundheit: Parkinson im Anfangsstadium, wird vergesslicher","Werte: konservativ, autoritär und selbstbewusst","Mobilität: mit Rollator zu Fuß, sonst Taxi","Kleidung: etwas schicker, Gummizughose, Birkenstocks","Finanzen: vermögend"]},
+{id:"irmgard",name:"Irmgard",age:85,place:"Harsewinkel",voice:"glassy",av:{e:"👵🏽",s:"#efcdb6",h:"curly",hc:"#d9d4ce",c:"#6c3b6e",a:"glasses"},facts:["Weiblich, Witwe","War Verkäuferin, jetzt Rentnerin","Hobbys: Bridge, Lesen; ist früher viel gereist","Familie ca. 30 Minuten entfernt, großes Haus","Gesundheit: Übergewicht, Arthrose","Ziel: so lange wie möglich selbstständig","Alles tut weh – eher mürrisch, beschwert sich viel","Pain point: nimmt keine Hilfe an und wird dann hektisch","Mobilität: Auto, fährt aber nicht mehr gut und nicht mehr viel, kein Bus","Stil: schick, legt Wert auf Qualität","Finanzen: ausgesorgt, gute Rente"]},
+{id:"thomas",name:"Thomas",age:38,place:"Stuttgart",voice:"rounded",av:{e:"👨🏽",s:"#d9a27c",h:"short",hc:"#3a2a20",c:"#6d8fb3",a:"none"},facts:["Männlich, verheiratet","Erzieher, angestellt","Hobbys: E-Bike fahren, Wandern","Wohnt mit seiner Frau in einer kleinen Wohnung (ca. 70 m²)","Gesundheit: Rückenprobleme, nicht besonders sportlich","Ziele: eigene Kita gründen, Haus mit Garten am Stadtrand","Liebt die Arbeit mit Kindern, freut sich morgens aufs Aufstehen, christlich","Mobilität: viel S-Bahn, kein Führerschein","Stil: C&A-Hemden, 08/15, gepflegt aber unauffällig, Preis-Leistungs-Mensch","Finanzen: nicht immer einfach, die Großstadt ist teuer, spart"]}
+];
+const DEFCTX="Wir sind Produktdesign-Studierende der MSD Münster. Projekt: eine Anziehhilfe bzw. ein Verschluss für Hosen (Arbeitstitel: Schwupp, Zack, Easy-Close, Hose-zu). Ziele: Das Produkt soll beim Tragen unauffällig sein, auch bei aktiven Bewegungen nicht spürbar, und schon von jüngeren Menschen getragen werden – damit „das hab ich schon immer so gemacht“ im Alter wegfällt. Wir wollen herausfinden, wie die Person sich an- und auszieht, was sie stört und wie sie auf unsere Ideen und Prototypen reagiert.";
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function av(a,id){
+  const H={
+    bob:`<path d="M26 50c0-20 10-30 24-30s24 10 24 30v12H64V44H36v18H26z" fill="${a.hc}"/>`,
+    beanie:`<path d="M27 44c0-16 10-26 23-26s23 10 23 26z" fill="#d84b2a"/><rect x="25" y="40" width="50" height="9" rx="4" fill="#b83c20"/>`,
+    short:`<path d="M30 44c0-14 9-22 20-22s20 8 20 22c-4-7-10-9-20-9s-16 2-20 9z" fill="${a.hc}"/>`,
+    long:`<path d="M27 48c0-18 10-28 23-28s23 10 23 28v32H63V44H37v36H27z" fill="${a.hc}"/>`,
+    side:`<path d="M31 42c1-12 9-18 19-18s18 6 19 18c-6-6-14-8-26-6z" fill="${a.hc}"/>`,
+    bun:`<circle cx="50" cy="18" r="8" fill="${a.hc}"/><path d="M30 46c0-15 9-24 20-24s20 9 20 24c-5-8-11-11-20-11s-15 3-20 11z" fill="${a.hc}"/>`,
+    pony:`<path d="M28 50c0-18 10-28 22-28s22 10 22 28c-6-9-14-12-30-10z" fill="${a.hc}"/><path d="M70 40c6 6 8 16 4 26-2-8-4-14-8-18z" fill="${a.hc}"/>`,
+    bald:`<path d="M30 48c-2-6-1-10 2-12M70 48c2-6 1-10-2-12" stroke="${a.hc}" stroke-width="4" stroke-linecap="round" fill="none"/>`,
+    curly:`<g fill="${a.hc}"><circle cx="36" cy="36" r="9"/><circle cx="50" cy="28" r="10"/><circle cx="64" cy="36" r="9"/><circle cx="31" cy="47" r="6"/><circle cx="69" cy="47" r="6"/></g>`
+  }[a.h]||"";
+  const A={
+    pearls:`<g fill="#fff" stroke="#d8d3c8" stroke-width=".6">${[38,43,48,53,58,63].map((x,i)=>`<circle cx="${x}" cy="${76+Math.abs(i-2.5)*-1.2+3}" r="2.4"/>`).join("")}</g>`,
+    beard:`<path d="M37 56c2 12 7 16 13 16s11-4 13-16c-4 4-8 5-13 5s-9-1-13-5z" fill="${a.hc}"/>`,
+    mustache:`<path d="M42 60c3-3 6-3 8-1 2-2 5-2 8 1-3 1-5 2-8 1-3 1-5 0-8-1z" fill="${a.hc}"/>`,
+    glasses:`<g fill="none" stroke="#1d1d22" stroke-width="2"><circle cx="42" cy="51" r="6"/><circle cx="58" cy="51" r="6"/><path d="M48 51h4"/></g>`
+  }[a.a]||"";
+  if(a.e)return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${a.c}" opacity=".16"/><text x="50" y="56" font-size="60" text-anchor="middle" dominant-baseline="middle" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${a.e}</text></svg>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${a.c}" opacity=".18"/><path d="M18 100c2-18 14-26 32-26s30 8 32 26z" fill="${a.c}"/><rect x="44" y="62" width="12" height="14" fill="${a.s}"/><ellipse cx="50" cy="50" rx="19" ry="22" fill="${a.s}"/><path d="M50 72c-9 0-17-6-19-14 2 12 9 20 19 20s17-8 19-20c-2 8-10 14-19 14z" fill="#000" opacity=".06"/>${H}${A}</svg>`;
+}
+
+let sampleState="wait";
+let cur=P[0], conv=null, img=null, busy=false, ctx=DEFCTX, all=[], db=null, sample=null, dict=null, tts=null, voiceOn=false, canImg=false;
+try{const s=localStorage.getItem("pi_last");if(s)cur=P.find(p=>p.id===s)||cur;voiceOn=localStorage.getItem("pi_voice")==="1"}catch(e){}
+
+function newConv(){conv={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),persona:cur.id,created:Date.now(),updated:Date.now(),messages:[]}}
+newConv();
+
+const opened=new Set();
+const CHEV=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>`;
+function histOf(id){return all.filter(x=>x.persona===id).sort((a,b)=>b.updated-a.updated)}
+function histHTML(id){
+  const h=histOf(id);
+  if(!h.length)return `<p class="none">${db?"Noch keine gespeicherten Interviews.":"Speichern ist hier nicht verfügbar."}</p>`;
+  return h.map(x=>{const call=x.messages[0]&&x.messages[0].text==="(ruft an)";const q=x.messages.find(m=>m.role==="user"&&m.text!=="(ruft an)");return `<div class="hi"><button class="open" data-pid="${esc(x.persona)}" data-id="${esc(x.id)}">${call?"Telefonat: ":""}${esc((q?q.text:"ohne Frage").slice(0,60))}<small>${new Date(x.updated).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})} · ${x.messages.length} Beiträge</small></button><button class="x" data-del="${esc(x.id)}" aria-label="Interview löschen">Löschen</button></div>`}).join("");
+}
+function factsHTML(p){return `<ul class="facts">${p.facts.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`}
+function renderList(){
+  $("list").innerHTML=P.map(p=>{const o=opened.has(p.id),n=histOf(p.id).length;return `<div class="pi${o?" open":""}"><div class="prow"><button class="pc" data-id="${p.id}" aria-current="${p.id===cur.id}">${av(p.av)}<span><b>${p.name}, ${p.age}</b><small>${esc(p.place||"Ort offen")}${n?" · "+n+(n===1?" Interview":" Interviews"):""}</small></span></button><button class="arr" data-arr="${p.id}" aria-expanded="${o}" aria-label="Steckbrief und Interviews von ${p.name}">${CHEV}</button></div>${o?`<div class="pd"><h4>Steckbrief</h4>${factsHTML(p)}<h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(p.id)}</div></div>`:""}</div>`}).join("");
+  $("infoD").innerHTML=`<h4>Steckbrief</h4>${factsHTML(cur)}<p class="note">Ausgedachte Persona. Antworten sind Hypothesen der KI, keine echten Nutzerdaten.</p><h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(cur.id)}</div>`;
+}
+function renderHead(){
+  $("bigAv").innerHTML=av(cur.av).replace("<svg",'<svg class="big"');
+  $("pName").textContent=cur.name;
+  $("pSub").textContent=`${cur.age} Jahre${cur.place?" · "+cur.place:""}`;
+}
+const SUG=["Erzählen Sie mal, wie Ihr Morgen abläuft – vom Aufstehen bis zur Haustür.","Was nervt Sie am An- und Ausziehen?","Welche Hose tragen Sie am liebsten und warum?","Würden Sie ein Hilfsmittel benutzen, wenn man es sieht?"];
+function renderChat(){
+  const c=$("chat");
+  if(!conv.messages.length){
+    c.innerHTML=`<div class="empty"><b>Interview mit ${cur.name}</b>${cur.name} weiß nur, was im Steckbrief und im Projektkontext steht – der Rest wird beim Gespräch ausgedacht, bleibt aber in sich stimmig.</div>`;
+    return;
+  }
+  c.innerHTML=conv.messages.map((m,i)=>`<div class="msg ${m.role==="user"?"me":"them"}" data-i="${i}">${m.img?`<span class="tag">Bild gezeigt${m.imgName?": "+esc(m.imgName):""}</span>`:""}${m.local?`<img alt="Gezeigtes Bild" src="${m.local}">`:""}<span class="t">${esc(m.text)}</span></div>`).join("");
+  c.scrollTop=c.scrollHeight;
+}
+function pick(id){
+  cur=P.find(p=>p.id===id)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(e){}
+  newConv();img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();
+}
+
+function prompt(call){
+  const name=cur.name;
+  const hist=conv.messages.map(m=>(m.role==="user"?"INTERVIEWER: ":name.toUpperCase()+": ")+(m.img?"[zeigt ein Bild] ":"")+m.text).join("\n");
+  return `Du spielst in einem Rollenspiel für ein Designprojekt die Person ${name}. Bleib vollständig in der Rolle.
+
+STECKBRIEF ${name} (${cur.age} Jahre${cur.place?", "+cur.place:""}):
+${cur.facts.map(f=>"- "+f).join("\n")}
+
+PROJEKTKONTEXT (warum du interviewt wirst):
+${ctx}
+
+SO SPIELST DU ${name.toUpperCase()}:
+- Antworte auf Deutsch, in der Ich-Form, so wie ${name} wirklich redet: Alter, Herkunft, Milieu, Bildung und Laune hörbar machen. Umgangssprache, Halbsätze, kleine Abschweifungen sind erlaubt.
+- Hab Ecken und Kanten. Sei nicht höflich-positiv um jeden Preis. Wenn dir etwas egal ist, peinlich ist, nicht gefällt oder zu teuer/hässlich/kompliziert wirkt, sag das. Lehn Ideen ab, wenn ${name} sie ablehnen würde. Widersprich Studierenden ruhig.
+- Was im Steckbrief steht, ist wahr. Was fehlt, denkst du dir passend und konkret aus (Wohnung, Kleidung, Tagesablauf, Gewohnheiten) und bleibst dabei. Erzähl gern konkrete kleine Alltagsszenen.
+- Gesundheitliche Einschränkungen zeigen sich so, wie die Person damit umgeht: manche spielen sie herunter, verschweigen sie oder werden ausweichend.
+- Wenn ein Bild gezeigt wird, beschreib kurz, was du darauf siehst, und reagier ehrlich als ${name}. Erfinde keine Details, die nicht zu sehen sind.
+- Meist 2 bis 6 Sätze, wie im echten Gespräch. Keine Listen, keine Überschriften, kein Markdown, keine Regieanweisungen in Sternchen.
+${call?`- Das hier ist ein TELEFONAT. Antworte, wie man am Telefon spricht: kurz, höchstens 3 bis 4 Sätze. Nur wenn die Frage ausdrücklich eine ausführliche Antwort verlangt (z. B. „erzählen Sie mal genau“, ein ganzer Tagesablauf), darfst du länger reden. Natürlich, mit „ähm“, „also“, „ne“ wo es passt. Die Fragen wurden per Spracherkennung erfasst und können Tippfehler oder falsch erkannte Wörter enthalten – versteh sie sinngemäß oder frag nach.
+- Steht als Frage nur „(ruft an)“, klingelt gerade dein Telefon: Nimm ab und meld dich so, wie ${name} sich am Telefon meldet. Du weißt ungefähr, dass Studierende sich für ein Interview melden wollten.
+`:""}- Fragt jemand ausdrücklich außerhalb des Spiels (z. B. „Bist du eine KI?“), darfst du kurz aus der Rolle treten.
+
+BISHERIGES GESPRÄCH:
+${hist}
+
+Antworte jetzt als ${name} auf die letzte Frage. Gib nur ${name}s gesprochene Antwort aus, ohne Namen davor.`;
+}
+
+function note(t){const d=document.createElement("div");d.className="err";d.textContent=t;$("chat").appendChild(d);$("chat").scrollTop=1e9}
+async function ask(text,call){
+  if(!sample){note(sampleState==="none"?"KI-Antworten sind für dich hier nicht verfügbar – siehe Hinweis oben.":"Verbindung wird aufgebaut … bitte kurz warten.");return null}
+  if(busy)return null;
+  text=text.trim();if(!text&&!img)return null;
+  busy=true;$("send").disabled=true;
+  const m={role:"user",text:text||"Was sagen Sie dazu?"};
+  let blob=null;
+  if(img){m.img=true;m.imgName=img.name;m.local=img.url;blob=img.blob;img=null;$("prev").hidden=true}
+  conv.messages.push(m);
+  const a={role:"assistant",text:"…"};conv.messages.push(a);
+  $("inp").value="";grow();renderChat();
+  const el=$("chat").lastElementChild.querySelector(".t");
+  try{
+    const opts={cache:false,onText:({text:t})=>{a.text=t;el.textContent=t;$("chat").scrollTop=1e9}};
+    if(blob&&canImg)opts.images=[blob];
+    const r=await sample(prompt(call),opts);
+    a.text=(r.text||a.text).trim().replace(/^\s*[A-ZÄÖÜa-zäöü]+:\s*/,"");el.textContent=a.text;
+    conv.updated=Date.now();save();
+    if(voiceOn&&tts&&!call)tts.speak(a.text.slice(0,2000),{p:vp(cur)}).catch(()=>{});
+    busy=false;$("send").disabled=false;
+    return a.text;
+  }catch(e){
+    conv.messages.pop();renderChat();
+    const d=document.createElement("div");d.className="err";
+    d.textContent=e&&e.code==="rate_limited"?"Kurz zu viele Anfragen – gleich nochmal versuchen.":e&&e.code==="not_granted"?"KI-Antworten wurden nicht erlaubt.":"Antwort fehlgeschlagen"+(e&&e.code?" ("+e.code+")":"")+". Nochmal senden?";
+    $("chat").appendChild(d);
+  }
+  busy=false;$("send").disabled=false;
+  return null;
+}
+
+let capT=null;
+function capSet(t){const c=$("cCap");clearTimeout(capT);if(t===""&&c.textContent){c.classList.add("gone");capT=setTimeout(()=>{c.textContent="";c.classList.remove("gone","over")},700);return}c.classList.remove("gone");c.textContent=t;c.classList.toggle("over",c.scrollHeight>c.clientHeight+2)}
+let inCall=false,cState="",cText="",cTimer=null,cStart=0,cClock=null;
+function cSet(s,cap){
+  cState=s;
+  $("cStatus").textContent={idle:"Tippen zum Sprechen",listen:"Ich höre zu …",think:cur.name+" überlegt …",speak:cur.name+" spricht",ring:"Klingelt …",send:"…"}[s]||"";
+  if(cap!==undefined)capSet(cap);
+  $("call").dataset.s=s;
+  $("cMicT").textContent=s==="listen"?"Fertig":s==="speak"?"Unterbrechen":"Sprechen";
+}
+function cListen(){
+  if(!inCall||!dict)return;
+  cText="";cSet("listen","");
+  dict.start().catch(()=>{if(inCall&&cState==="listen")cSet("idle")});
+}
+async function cSend(){
+  if(cState!=="listen")return;
+  clearTimeout(cTimer);cState="send";
+  try{await dict.stop()}catch(e){}
+  const t=cText.trim();cText="";
+  if(!inCall)return;
+  if(!t){cSet("idle","");return}
+  cSet("think",t);
+  await cTalk(t);
+}
+async function cTalk(t){
+  const r=await ask(t,true);
+  if(!inCall)return;
+  if(!r){cSet("idle","Die Verbindung hat kurz gehakt – sag's nochmal.");return}
+  cSet("speak",r);
+  try{await tts.speak(r.slice(0,2000),{p:vp(cur)})}catch(e){}
+  if(inCall&&cState==="speak"){capSet("");cListen()}
+}
+function cOpen(){
+  if(!dict||!tts||!sample||busy)return;
+  inCall=true;$("call").hidden=false;
+  $("cAv").innerHTML=av(cur.av);$("cName").textContent=cur.name;
+  cStart=Date.now();$("cTime").textContent="0:00";
+  clearInterval(cClock);cClock=setInterval(()=>{const s=Math.floor((Date.now()-cStart)/1000);$("cTime").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},1000);
+  cSet("ring","");
+  setTimeout(()=>{if(inCall)cTalk("(ruft an)")},1200);
+}
+function cClose(){
+  inCall=false;clearTimeout(cTimer);clearInterval(cClock);
+  if(dict)dict.stop().catch(()=>{});
+  if(tts)tts.stop();
+  $("call").hidden=true;renderChat();
+}
+$("callBtn").onclick=cOpen;
+$("cEnd").onclick=cClose;
+$("cMic").onclick=()=>{
+  if(!dict)return;
+  if(cState==="listen"){cSend();return}
+  if(cState==="think"||cState==="send"||cState==="ring")return;
+  if(cState==="speak"&&tts)tts.stop();
+  cText="";cSet("listen","");
+  dict.start().catch(e=>{if(inCall)cSet("idle",e&&e.code==="not_granted"?"Mikrofon wurde nicht erlaubt.":"")});
+};
+$("call").addEventListener("click",e=>{if(cState==="speak"&&!e.target.closest(".cb"))$("cMic").click()});
+document.addEventListener("keydown",e=>{if(inCall&&e.code==="Space"&&!e.repeat){e.preventDefault();$("cMic").click()}});
+function updCall(){$("callBtn").hidden=!(dict&&tts&&sample)}
+
+async function save(){
+  if(!db)return;
+  try{await db.from("persona_interviews").upsert({id:conv.id,persona:conv.persona,created:conv.created,updated:conv.updated,messages:conv.messages.map(m=>({role:m.role,text:m.text,img:!!m.img,imgName:m.imgName||""}))});loadAll()}catch(e){}
+}
+
+function transcript(){
+  return `Interview mit ${cur.name} (${cur.age}${cur.place?", "+cur.place:""}) – ${new Date(conv.created).toLocaleString("de-DE")}\n\n`+conv.messages.map(m=>(m.role==="user"?"Wir: ":cur.name+": ")+(m.img?"[Bild gezeigt] ":"")+m.text).join("\n\n");
+}
+
+function grow(){const t=$("inp");t.style.height="auto";t.style.height=Math.min(t.scrollHeight,160)+"px"}
+
+async function listClick(e){
+  const a=e.target.closest("[data-arr]"),o=e.target.closest(".open[data-id]"),d=e.target.closest("[data-del]"),b=e.target.closest(".pc");
+  if(a){const id=a.dataset.arr;opened.has(id)?opened.delete(id):opened.add(id);renderList();return}
+  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=P.find(p=>p.id===x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}conv={...x,messages:x.messages.map(m=>({...m}))};img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
+  if(d){if(d.dataset.sure){try{await db.from("persona_interviews").delete().eq("id",d.dataset.del);all=all.filter(x=>x.id!==d.dataset.del);renderList()}catch(err){}if(conv.id===d.dataset.del){newConv();renderChat()}}else{d.dataset.sure="1";d.textContent="Sicher?"}return}
+  if(b)pick(b.dataset.id);
+}
+$("list").addEventListener("click",listClick);
+$("infoD").addEventListener("click",listClick);
+$("chat").addEventListener("click",e=>{const b=e.target.closest(".sugg button");if(b)ask(b.textContent)});
+$("form").addEventListener("submit",e=>{e.preventDefault();ask($("inp").value)});
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask($("inp").value)}});
+$("inp").addEventListener("input",grow);
+$("infoBtn").onclick=()=>{const o=$("infoD").hidden;$("infoD").hidden=!o;$("infoBtn").setAttribute("aria-expanded",o)};
+$("file").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const blob=await shrink(f);const url=URL.createObjectURL(blob);
+  img={blob,url,name:f.name};$("prevImg").src=url;$("prev").hidden=false;$("inp").focus();
+});
+$("prevX").onclick=()=>{img=null;$("prev").hidden=true};
+async function shrink(f){
+  try{const b=await createImageBitmap(f);const s=Math.min(1,1400/Math.max(b.width,b.height));const c=document.createElement("canvas");c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(x=>r(x||f),"image/jpeg",.85))}catch(e){return f}
+}
+let listening=false,base="";
+$("mic").addEventListener("click",()=>{
+  if(!dict)return;
+  if(listening){dict.stop().catch(()=>{});return}
+  if(tts)tts.stop();
+  base=$("inp").value;
+  dict.start().catch(e=>{if(e&&e.code==="not_granted")$("mic").hidden=true});
+});
+$("ctxOpen").onclick=()=>{$("ctxIn").value=ctx;$("ctxD").hidden=false;$("ctxIn").focus()};
+$("ctxCancel").onclick=()=>$("ctxD").hidden=true;
+$("ctxSave").onclick=async()=>{ctx=$("ctxIn").value.trim()||DEFCTX;$("ctxD").hidden=true;if(db){try{await db.from("persona_settings").upsert({id:"context",text:ctx})}catch(e){}}};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("ctxD").hidden=true});
+
+renderList();renderHead();renderChat();
+
+// ---------- Anbindung: Supabase + Claude-API (über Edge Function) ----------
+const sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
+function b64(blob){return new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(",")[1]);f.onerror=rej;f.readAsDataURL(blob)})}
+sample=async(p,o)=>{
+  const body={prompt:p};
+  const im=o&&o.images&&o.images[0];
+  if(im){body.image=await b64(im);body.imageType=im.type||"image/jpeg"}
+  const res=await fetch(CFG.SUPABASE_URL+"/functions/v1/persona-chat",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+CFG.SUPABASE_ANON_KEY,"apikey":CFG.SUPABASE_ANON_KEY},body:JSON.stringify(body)});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok)throw {code:j.error||("http_"+res.status)};
+  return {text:j.text||""};
+};
+sampleState="ok";canImg=true;$("imgLbl").hidden=false;$("inp").placeholder="Frage stellen …";
+
+function makeDict(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null,cbP=()=>{},cbF=()=>{},cbS=()=>{},stopRes=null;
+  return{
+    onPartial(f){cbP=f},onFinal(f){cbF=f},onState(f){cbS=f},
+    start(){return new Promise((res,rej)=>{
+      try{
+        if(rec){try{rec.abort()}catch(e){}}
+        rec=new SR();rec.lang="de-DE";rec.continuous=true;rec.interimResults=true;
+        rec.onstart=()=>{cbS({state:"listening"});res()};
+        rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal){if(t.trim())cbF({text:t.trim()})}else interim+=t}if(interim.trim())cbP({text:interim.trim()})};
+        rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed")rej({code:"not_granted"})};
+        rec.onend=()=>{rec=null;cbS({state:"idle",reason:"stopped"});if(stopRes){stopRes();stopRes=null}};
+        rec.start();
+      }catch(err){rej({code:"failed"})}
+    })},
+    stop(){return new Promise(res=>{if(!rec)return res();stopRes=res;try{rec.stop()}catch(e){res()}})}
+  };
+}
+function makeTts(){
+  if(!("speechSynthesis" in window))return null;
+  const ss=speechSynthesis;let voices=[];
+  const load=()=>{voices=ss.getVoices().filter(v=>/^de/i.test(v.lang))};load();ss.onvoiceschanged=load;
+  const F=/anna|petra|helena|katja|marlene|vicki|hedda|female|weiblich|sandy|shelley|flo|amala|louisa|seraphina|katharina|elke|gisela|klara|ingrid/i,M=/markus|yannick|martin|conrad|stefan|hans|male|männlich|reed|rocko|eddy|grandpa|ralf|killian|florian|bernd|christoph|kasper/i;
+  function pick(g,i){const l=voices.filter(v=>(g==="f"?F:M).test(v.name));const pool=l.length?l:voices;return pool.length?pool[i%pool.length]:null}
+  return{
+    speak(text,o){return new Promise((res,rej)=>{
+      ss.cancel();
+      const p=(o&&o.p)||{},v=pick(p.g,p.i||0);
+      const parts=String(text).match(/[^.!?…]+[.!?…]*\s*/g)||[String(text)];
+      parts.forEach((t,k)=>{const u=new SpeechSynthesisUtterance(t.trim());u.lang="de-DE";if(v)u.voice=v;u.rate=p.rate||1;u.pitch=p.pitch||1;
+        if(k===parts.length-1)u.onend=()=>res();
+        u.onerror=e=>rej({code:e.error});ss.speak(u)});
+    })},
+    stop(){ss.cancel()}
+  };
+}
+const FEM=new Set(["birgit","consti","miriam","katrin","irmgard","andrea"]);
+function vp(p){return{g:FEM.has(p.id)?"f":"m",i:P.indexOf(p),pitch:p.age>70?.85:p.age>55?.95:1.05,rate:p.age>70?.9:1}}
+
+tts=makeTts();
+((d)=>{
+  if(!d)return;dict=d;$("mic").hidden=false;
+  d.onPartial(({text})=>{if(inCall){capSet((cText?cText+" ":"")+text);clearTimeout(cTimer);return}$("inp").value=(base?base+" ":"")+text;grow()});
+  d.onFinal(({text})=>{if(inCall){cText=(cText?cText+" ":"")+text;capSet(cText);clearTimeout(cTimer);cTimer=setTimeout(cSend,1600);return}base=(base?base+" ":"")+text;$("inp").value=base;grow()});
+  d.onState(({state})=>{listening=state==="listening";$("mic").classList.toggle("rec",listening);$("mic").setAttribute("aria-label",listening?"Aufnahme stoppen":"Sprechen");if(inCall&&state==="idle"&&cState==="listen"){if(cText.trim())cSend();else cSet("idle")}});
+})(makeDict());
+updCall();
+
+db=sb;
+async function loadAll(){try{const {data,error}=await sb.from("persona_interviews").select("*");if(!error){all=(data||[]).map(x=>({...x,created:Number(x.created),updated:Number(x.updated)}));renderList()}}catch(e){}}
+async function loadCtx(){try{const {data}=await sb.from("persona_settings").select("text").eq("id","context").maybeSingle();if(data&&data.text)ctx=data.text}catch(e){}}
+loadAll();loadCtx();setInterval(()=>{if(!document.hidden)loadAll()},20000);
+}
+</script>
+</body>
+</html>
