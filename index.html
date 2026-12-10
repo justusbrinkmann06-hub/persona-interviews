@@ -64,6 +64,7 @@ h4{margin:12px 0 6px;font-size:13px;font-weight:700;opacity:.75}
   <p>Wählt eine Person und fragt sie aus, zu Alltag, Ästhetik oder eurem Prototyp.</p>
   <nav class="list" id="list" aria-label="Personas"></nav>
   <button class="ctxbtn" id="ctxOpen">Projektkontext bearbeiten</button>
+  <button class="ctxbtn" id="memBtn" aria-pressed="true">Gedächtnis: an</button>
 </aside>
 <style>
 .main{display:flex;flex-direction:column;overflow:hidden}
@@ -98,6 +99,8 @@ h4{margin:12px 0 6px;font-size:13px;font-weight:700;opacity:.75}
 .chip[aria-pressed=false]{opacity:.45;background:transparent}
 .who{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
 .gsep{height:1px;background:var(--line);margin:6px 10px}
+.memtxt{white-space:pre-wrap;font-size:13px;line-height:1.45;opacity:.85}
+#memBtn{margin:-8px 12px 14px}
 @media(max-width:600px){.mem{flex-wrap:nowrap;overflow-x:auto;padding:8px 10px}.chip{flex:none}}
 @media(min-width:761px){#infoD{display:none!important}}
 </style>
@@ -214,6 +217,10 @@ const G={id:"gruppe",name:"Gruppenchat",age:0,place:"",facts:[],av:{e:"👥",c:"
 const findP=id=>id==="gruppe"?G:P.find(p=>p.id===id);
 let members=["birgit","pit","katrin","ewald"];
 try{const m=JSON.parse(localStorage.getItem("pi_members")||"null");if(Array.isArray(m)&&m.length)members=m.filter(id=>P.some(p=>p.id===id))}catch(e){}
+let mem={},memOn=true,memBusy=false;
+try{memOn=localStorage.getItem("pi_mem")!=="0"}catch(e){}
+function memBlock(p){const t=memOn&&mem[p.id];return t?`\n\nDEIN GEDÄCHTNIS (was du den Studierenden in früheren Gesprächen über dich erzählt hast – bleib dabei, widersprich dir nicht, du darfst dich darauf beziehen, z. B. „wie ich letztes Mal schon sagte“):\n${t}`:""}
+function memHTML(p){if(!memOn)return "";return `<h4>Gedächtnis</h4>`+(mem[p.id]?`<div class="memtxt">${esc(mem[p.id])}</div><button class="x" data-memdel="${p.id}">Gedächtnis löschen</button>`:`<p class="none">Noch leer – füllt sich nach den ersten Gesprächen.</p>`)}
 const DEFCTX="Wir sind Produktdesign-Studierende der MSD Münster. Projekt: eine Anziehhilfe bzw. ein Verschluss für Hosen (Arbeitstitel: Schwupp, Zack, Easy-Close, Hose-zu). Ziele: Das Produkt soll beim Tragen unauffällig sein, auch bei aktiven Bewegungen nicht spürbar, und schon von jüngeren Menschen getragen werden – damit „das hab ich schon immer so gemacht“ im Alter wegfällt. Wir wollen herausfinden, wie die Person sich an- und auszieht, was sie stört und wie sie auf unsere Ideen und Prototypen reagiert.";
 
 const $=id=>document.getElementById(id);
@@ -259,9 +266,9 @@ function histHTML(id){
 function factsHTML(p){return `<ul class="facts">${p.facts.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`}
 function renderList(){
   const go=opened.has("gruppe"),gn=histOf("gruppe").length;
-  $("list").innerHTML=`<div class="pi${go?" open":""}"><div class="prow"><button class="pc" data-id="gruppe" aria-current="${cur.id==="gruppe"}">${av(G.av)}<span><b>Gruppenchat</b><small>Mehrere Personas${gn?" · "+gn+(gn===1?" Chat":" Chats"):""}</small></span></button><button class="arr" data-arr="gruppe" aria-expanded="${go}" aria-label="Gespeicherte Gruppenchats">${CHEV}</button></div>${go?`<div class="pd"><h4>Gespeicherte Gruppenchats</h4><div class="hist">${histHTML("gruppe")}</div></div>`:""}</div><div class="gsep"></div>`+P.map(p=>{const o=opened.has(p.id),n=histOf(p.id).length;return `<div class="pi${o?" open":""}"><div class="prow"><button class="pc" data-id="${p.id}" aria-current="${p.id===cur.id}">${av(p.av)}<span><b>${p.name}, ${p.age}</b><small>${esc(p.place||"Ort offen")}${n?" · "+n+(n===1?" Interview":" Interviews"):""}</small></span></button><button class="arr" data-arr="${p.id}" aria-expanded="${o}" aria-label="Steckbrief und Interviews von ${p.name}">${CHEV}</button></div>${o?`<div class="pd"><h4>Steckbrief</h4>${factsHTML(p)}<h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(p.id)}</div></div>`:""}</div>`}).join("");
+  $("list").innerHTML=`<div class="pi${go?" open":""}"><div class="prow"><button class="pc" data-id="gruppe" aria-current="${cur.id==="gruppe"}">${av(G.av)}<span><b>Gruppenchat</b><small>Mehrere Personas${gn?" · "+gn+(gn===1?" Chat":" Chats"):""}</small></span></button><button class="arr" data-arr="gruppe" aria-expanded="${go}" aria-label="Gespeicherte Gruppenchats">${CHEV}</button></div>${go?`<div class="pd"><h4>Gespeicherte Gruppenchats</h4><div class="hist">${histHTML("gruppe")}</div></div>`:""}</div><div class="gsep"></div>`+P.map(p=>{const o=opened.has(p.id),n=histOf(p.id).length;return `<div class="pi${o?" open":""}"><div class="prow"><button class="pc" data-id="${p.id}" aria-current="${p.id===cur.id}">${av(p.av)}<span><b>${p.name}, ${p.age}</b><small>${esc(p.place||"Ort offen")}${n?" · "+n+(n===1?" Interview":" Interviews"):""}</small></span></button><button class="arr" data-arr="${p.id}" aria-expanded="${o}" aria-label="Steckbrief und Interviews von ${p.name}">${CHEV}</button></div>${o?`<div class="pd"><h4>Steckbrief</h4>${factsHTML(p)}${memHTML(p)}<h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(p.id)}</div></div>`:""}</div>`}).join("");
   if(cur.id==="gruppe"){$("infoD").innerHTML=`<h4>Gespeicherte Gruppenchats</h4><div class="hist">${histHTML("gruppe")}</div>`;return}
-  $("infoD").innerHTML=`<h4>Steckbrief</h4>${factsHTML(cur)}<p class="note">Ausgedachte Persona. Antworten sind Hypothesen der KI, keine echten Nutzerdaten.</p><h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(cur.id)}</div>`;
+  $("infoD").innerHTML=`<h4>Steckbrief</h4>${factsHTML(cur)}${memHTML(cur)}<p class="note">Ausgedachte Persona. Antworten sind Hypothesen der KI, keine echten Nutzerdaten.</p><h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(cur.id)}</div>`;
 }
 function renderHead(){
   $("bigAv").innerHTML=av(cur.av).replace("<svg",'<svg class="big"');
@@ -285,6 +292,7 @@ function renderChat(){
   c.scrollTop=c.scrollHeight;
 }
 function pick(id){
+  updateMemory(conv);
   cur=findP(id)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(e){}
   newConv();img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();
 }
@@ -295,7 +303,7 @@ function prompt(call){
   return `Du spielst in einem Rollenspiel für ein Designprojekt die Person ${name}. Bleib vollständig in der Rolle.
 
 STECKBRIEF ${name} (${cur.age} Jahre${cur.place?", "+cur.place:""}):
-${cur.facts.map(f=>"- "+f).join("\n")}
+${cur.facts.map(f=>"- "+f).join("\n")}${memBlock(cur)}
 
 PROJEKTKONTEXT (warum du interviewt wirst):
 ${ctx}
@@ -318,13 +326,43 @@ Antworte jetzt als ${name} auf die letzte Frage. Gib nur ${name}s gesprochene An
 }
 
 function note(t){const d=document.createElement("div");d.className="err";d.textContent=t;$("chat").appendChild(d);$("chat").scrollTop=1e9}
+async function updateMemory(c){
+  if(!memOn||memBusy||!sample||!db||!c)return;
+  const from=c.memAt||0,seg=c.messages.slice(from).filter(m=>m.text&&m.text!=="…");
+  if(!seg.some(m=>m.role==="assistant"))return;
+  const ids=c.persona==="gruppe"?[...new Set(seg.map(m=>m.who).filter(Boolean))]:[c.persona];
+  if(!ids.length||ids.some(id=>!P.find(p=>p.id===id)))return;
+  memBusy=true;const upto=c.messages.length;
+  const nm=id=>P.find(p=>p.id===id).name;
+  const tr=seg.map(m=>m.role==="user"?"INTERVIEWER: "+(m.img?"[zeigt ein Bild] ":"")+m.text:nm(c.persona==="gruppe"?m.who:c.persona).toUpperCase()+": "+m.text).join("\n");
+  const old=ids.map(id=>`### ${id} (${nm(id)})\n${mem[id]||"(noch leer)"}`).join("\n\n");
+  const pr=`Du pflegst das Gedächtnis von ausgedachten Personas für ein Designprojekt.
+
+BISHERIGES GEDÄCHTNIS:
+${old}
+
+NEUES GESPRÄCH:
+${tr}
+
+Aktualisiere für jede dieser Personas (${ids.join(", ")}) ihr Gedächtnis: knappe Stichpunkte („- …“) mit konkreten Details, die die Person im Gespräch über sich erzählt hat (Wohnung, Möbel, Kleidung, Gewohnheiten, Menschen, Erlebnisse), und ihre Meinungen zu gezeigten Ideen und Prototypen. Behalte alles Bisherige, ergänze Neues, fasse Doppeltes zusammen, höchstens 20 Stichpunkte pro Person. Nichts erfinden, was nicht gesagt wurde.
+
+Gib NUR ein JSON-Objekt aus, Schlüssel = ID, Wert = die Stichpunkte als ein Text mit Zeilenumbrüchen. Beispiel: {"birgit":"- Der Stuhl mit Lehne wackelt seit Weihnachten\\n- Findet Magnetverschlüsse albern"}`;
+  try{
+    const r=await sample(pr,{cache:false});const t=r.text||"";
+    const j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+    for(const id of ids){if(typeof j[id]==="string"&&j[id].trim()){mem[id]=j[id].trim().slice(0,3000);try{await db.from("persona_settings").upsert({id:"mem_"+id,text:mem[id]})}catch(e){}}}
+    c.memAt=upto;renderList();
+  }catch(e){}
+  memBusy=false;
+}
+async function loadMem(){try{const {data}=await db.from("persona_settings").select("id,text").like("id","mem_%");if(data){mem={};for(const x of data)if(x.text)mem[x.id.slice(4)]=x.text;renderList()}}catch(e){}}
 function groupPrompt(p){
   const others=members.filter(id=>id!==p.id).map(id=>{const o=P.find(x=>x.id===id);return `- ${o.name} (${o.age}${o.place?", "+o.place:""}): ${o.facts.slice(0,3).join("; ")}`}).join("\n")||"- (niemand sonst)";
   const hist=conv.messages.filter(x=>x.text!=="…").map(x=>x.role==="user"?"MODERATION: "+(x.img?"[zeigt ein Bild] ":"")+x.text:((findP(x.who)||{name:"?"}).name.toUpperCase()+": "+x.text)).join("\n");
   return `Du spielst in einem Rollenspiel für ein Designprojekt die Person ${p.name}. Du sitzt in einer Gesprächsrunde (Fokusgruppe) mit anderen Personen, Studierende moderieren. Bleib vollständig in der Rolle.
 
 STECKBRIEF ${p.name} (${p.age} Jahre${p.place?", "+p.place:""}):
-${p.facts.map(f=>"- "+f).join("\n")}
+${p.facts.map(f=>"- "+f).join("\n")}${memBlock(p)}
 
 DIE ANDEREN IN DER RUNDE:
 ${others}
@@ -374,6 +412,7 @@ async function askGroup(text){
     }
   }
   conv.updated=Date.now();save();
+  if(conv.messages.length-(conv.memAt||0)>=8)updateMemory(conv);
   busy=false;$("send").disabled=false;
   return true;
 }
@@ -396,6 +435,7 @@ async function ask(text,call){
     const r=await sample(prompt(call),opts);
     a.text=(r.text||a.text).trim().replace(/^\s*[A-ZÄÖÜa-zäöü]+:\s*/,"");el.textContent=a.text;
     conv.updated=Date.now();save();
+    if(conv.messages.length-(conv.memAt||0)>=6)updateMemory(conv);
     if(voiceOn&&tts&&!call)tts.speak(a.text.slice(0,2000),{p:vp(cur)}).catch(()=>{});
     busy=false;$("send").disabled=false;
     return a.text;
@@ -452,6 +492,7 @@ function cOpen(){
   setTimeout(()=>{if(inCall)cTalk("(ruft an)")},1200);
 }
 function cClose(){
+  setTimeout(()=>updateMemory(conv),500);
   inCall=false;clearTimeout(cTimer);clearInterval(cClock);
   if(dict)dict.stop().catch(()=>{});
   if(tts)tts.stop();
@@ -484,12 +525,18 @@ function grow(){const t=$("inp");t.style.height="auto";t.style.height=Math.min(t
 
 async function listClick(e){
   const a=e.target.closest("[data-arr]"),o=e.target.closest(".open[data-id]"),d=e.target.closest("[data-del]"),b=e.target.closest(".pc");
+  const md=e.target.closest("[data-memdel]");
+  if(md){if(md.dataset.sure){const id=md.dataset.memdel;delete mem[id];try{await db.from("persona_settings").upsert({id:"mem_"+id,text:""})}catch(err){}renderList()}else{md.dataset.sure="1";md.textContent="Sicher? Nochmal klicken"}return}
   if(a){const id=a.dataset.arr;opened.has(id)?opened.delete(id):opened.add(id);renderList();return}
-  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=findP(x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}conv={...x,messages:x.messages.map(m=>({...m}))};if(cur.id==="gruppe"){const w=[...new Set(conv.messages.map(m=>m.who).filter(Boolean))];if(w.length)members=w}img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
+  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=findP(x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}updateMemory(conv);conv={...x,messages:x.messages.map(m=>({...m}))};conv.memAt=conv.messages.length;if(cur.id==="gruppe"){const w=[...new Set(conv.messages.map(m=>m.who).filter(Boolean))];if(w.length)members=w}img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
   if(d){if(d.dataset.sure){try{await db.from("persona_interviews").delete().eq("id",d.dataset.del);all=all.filter(x=>x.id!==d.dataset.del);renderList()}catch(err){}if(conv.id===d.dataset.del){newConv();renderChat()}}else{d.dataset.sure="1";d.textContent="Sicher?"}return}
   if(b)pick(b.dataset.id);
 }
 $("list").addEventListener("click",listClick);
+function memBtnUpd(){$("memBtn").textContent="Gedächtnis: "+(memOn?"an":"aus");$("memBtn").setAttribute("aria-pressed",memOn)}
+memBtnUpd();
+$("memBtn").onclick=()=>{memOn=!memOn;try{localStorage.setItem("pi_mem",memOn?"1":"0")}catch(e){}memBtnUpd();renderList()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)updateMemory(conv)});
 $("mem").addEventListener("click",e=>{const c=e.target.closest("[data-mem]");if(!c)return;const id=c.dataset.mem;members=members.includes(id)?members.filter(x=>x!==id):[...members,id];try{localStorage.setItem("pi_members",JSON.stringify(members))}catch(err){}renderHead()});
 $("infoD").addEventListener("click",listClick);
 $("chat").addEventListener("click",e=>{const b=e.target.closest(".sugg button");if(b)ask(b.textContent)});
@@ -604,7 +651,7 @@ updCall();
 db=sb;
 async function loadAll(){try{const {data,error}=await sb.from("persona_interviews").select("*");if(!error){all=(data||[]).map(x=>({...x,created:Number(x.created),updated:Number(x.updated)}));renderList()}}catch(e){}}
 async function loadCtx(){try{const {data}=await sb.from("persona_settings").select("text").eq("id","context").maybeSingle();if(data&&data.text)ctx=data.text}catch(e){}}
-loadAll();loadCtx();setInterval(()=>{if(!document.hidden)loadAll()},20000);
+loadAll();loadCtx();loadMem();setInterval(()=>{if(!document.hidden){loadAll();loadMem()}},20000);
 }
 </script>
 </body>
