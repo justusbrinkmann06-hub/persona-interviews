@@ -117,6 +117,8 @@ h4{margin:12px 0 6px;font-size:13px;font-weight:700;opacity:.75}
 .sugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
 .sugg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
 .err{align-self:center;color:var(--acc);font-size:14px}
+.bar{position:relative}
+.newb{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--co2);color:#fff;border:0;border-radius:999px;padding:8px 16px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.18);min-height:38px;z-index:2;white-space:nowrap}
 </style>
   <div class="chat" id="chat" aria-live="polite"></div>
 <style>
@@ -132,6 +134,7 @@ h4{margin:12px 0 6px;font-size:13px;font-weight:700;opacity:.75}
 .ic:disabled{opacity:.45;cursor:default}
 </style>
   <div class="bar">
+    <button class="newb" id="newb" hidden></button>
     <div class="prev" id="prev" hidden><img id="prevImg" alt="Ausgewähltes Bild"><span>Bild wird mit der nächsten Frage gezeigt</span><button class="x" id="prevX" aria-label="Bild entfernen">✕</button></div>
     <form class="row" id="form">
       <label class="ic" id="imgLbl" title="Prototyp-Bild zeigen" hidden><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="file" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></svg></label>
@@ -281,20 +284,32 @@ function renderHead(){
   updCall();
 }
 const SUG=["Erzählen Sie mal, wie Ihr Morgen abläuft – vom Aufstehen bis zur Haustür.","Was nervt Sie am An- und Ausziehen?","Welche Hose tragen Sie am liebsten und warum?","Würden Sie ein Hilfsmittel benutzen, wenn man es sieht?"];
-function renderChat(){
-  const c=$("chat");
-  if(!conv.messages.length){
+let seenIdx=-1;
+function lastVisibleIdx(){const c=$("chat"),lim=c.getBoundingClientRect().bottom+4;let idx=-1;for(const el of c.querySelectorAll(".msg[data-i]")){if(el.getBoundingClientRect().bottom<=lim)idx=+el.dataset.i;else break}return idx}
+function updBadge(){
+  const c=$("chat"),b=$("newb");if(!conv.messages.length){b.hidden=true;return}
+  if(c.scrollHeight-c.scrollTop-c.clientHeight<30)seenIdx=conv.messages.length-1;else seenIdx=Math.max(seenIdx,lastVisibleIdx());
+  const unread=conv.messages.filter((m,i)=>i>seenIdx&&m.role==="assistant"&&m.text!=="…").length;
+  const typ=conv.messages.find((m,i)=>i>seenIdx&&m.text==="…");
+  if(unread){b.textContent=unread+(unread===1?" neue Nachricht":" neue Nachrichten")+" ↓";b.hidden=false}
+  else if(typ){const w=typ.who&&findP(typ.who);b.textContent=(w?w.name:cur.name)+" schreibt … ↓";b.hidden=false}
+  else b.hidden=true;
+}
+function renderChat(force){
+  const c=$("chat"),top=c.scrollTop;
+  if(!conv.messages.length){seenIdx=-1;$("newb").hidden=true;
     if(cur.id==="gruppe"){c.innerHTML=`<div class="empty"><b>Gruppenchat</b>Wählt oben aus, wer in der Runde sitzt, und stellt eine Frage. Alle antworten nacheinander und reagieren aufeinander. Sprecht ihr jemanden mit Namen an, antwortet nur diese Person.</div>`;return}
     c.innerHTML=`<div class="empty"><b>Interview mit ${cur.name}</b>${cur.name} weiß nur, was im Steckbrief und im Projektkontext steht – der Rest wird beim Gespräch ausgedacht, bleibt aber in sich stimmig.</div>`;
     return;
   }
   c.innerHTML=conv.messages.map((m,i)=>`<div class="msg ${m.role==="user"?"me":"them"}" data-i="${i}">${m.who&&findP(m.who)?`<span class="who">${findP(m.who).av.e} ${findP(m.who).name}</span>`:""}${m.img?`<span class="tag">Bild gezeigt${m.imgName?": "+esc(m.imgName):""}</span>`:""}${m.local?`<img alt="Gezeigtes Bild" src="${m.local}">`:""}<span class="t">${esc(m.text)}</span></div>`).join("");
-  c.scrollTop=c.scrollHeight;
+  if(force){c.scrollTop=c.scrollHeight;seenIdx=conv.messages.length-1}else c.scrollTop=top;
+  updBadge();
 }
 function pick(id){
   updateMemory(conv);
   cur=findP(id)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(e){}
-  newConv();img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();
+  newConv();img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat(true);
 }
 
 function prompt(call){
@@ -325,7 +340,7 @@ ${hist}
 Antworte jetzt als ${name} auf die letzte Frage. Gib nur ${name}s gesprochene Antwort aus, ohne Namen davor.`;
 }
 
-function note(t){const d=document.createElement("div");d.className="err";d.textContent=t;$("chat").appendChild(d);$("chat").scrollTop=1e9}
+function note(t){const d=document.createElement("div");d.className="err";d.textContent=t;$("chat").appendChild(d);updBadge()}
 async function updateMemory(c){
   if(!memOn||memBusy||!sample||!db||!c)return;
   const from=c.memAt||0,seg=c.messages.slice(from).filter(m=>m.text&&m.text!=="…");
@@ -392,7 +407,7 @@ async function askGroup(text){
   let blob=null;
   if(img){m.img=true;m.imgName=img.name;m.local=img.url;blob=img.blob;img=null;$("prev").hidden=true}
   conv.messages.push(m);
-  $("inp").value="";grow();renderChat();
+  $("inp").value="";grow();renderChat(true);
   const low=" "+m.text.toLowerCase()+" ";
   let order=members.map(id=>P.find(p=>p.id===id)).filter(Boolean);
   const named=order.filter(p=>new RegExp("[^a-zäöüß]"+p.name.toLowerCase()+"[^a-zäöüß]").test(low));
@@ -427,10 +442,10 @@ async function ask(text,call){
   if(img){m.img=true;m.imgName=img.name;m.local=img.url;blob=img.blob;img=null;$("prev").hidden=true}
   conv.messages.push(m);
   const a={role:"assistant",text:"…"};conv.messages.push(a);
-  $("inp").value="";grow();renderChat();
+  $("inp").value="";grow();renderChat(true);
   const el=$("chat").lastElementChild.querySelector(".t");
   try{
-    const opts={cache:false,onText:({text:t})=>{a.text=t;el.textContent=t;$("chat").scrollTop=1e9}};
+    const opts={cache:false,onText:({text:t})=>{a.text=t;el.textContent=t;updBadge()}};
     if(blob&&canImg)opts.images=[blob];
     const r=await sample(prompt(call),opts);
     a.text=(r.text||a.text).trim().replace(/^\s*[A-ZÄÖÜa-zäöü]+:\s*/,"");el.textContent=a.text;
@@ -528,11 +543,13 @@ async function listClick(e){
   const md=e.target.closest("[data-memdel]");
   if(md){if(md.dataset.sure){const id=md.dataset.memdel;delete mem[id];try{await db.from("persona_settings").upsert({id:"mem_"+id,text:""})}catch(err){}renderList()}else{md.dataset.sure="1";md.textContent="Sicher? Nochmal klicken"}return}
   if(a){const id=a.dataset.arr;opened.has(id)?opened.delete(id):opened.add(id);renderList();return}
-  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=findP(x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}updateMemory(conv);conv={...x,messages:x.messages.map(m=>({...m}))};conv.memAt=conv.messages.length;if(cur.id==="gruppe"){const w=[...new Set(conv.messages.map(m=>m.who).filter(Boolean))];if(w.length)members=w}img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
+  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=findP(x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}updateMemory(conv);conv={...x,messages:x.messages.map(m=>({...m}))};conv.memAt=conv.messages.length;if(cur.id==="gruppe"){const w=[...new Set(conv.messages.map(m=>m.who).filter(Boolean))];if(w.length)members=w}img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat(true);$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
   if(d){if(d.dataset.sure){try{await db.from("persona_interviews").delete().eq("id",d.dataset.del);all=all.filter(x=>x.id!==d.dataset.del);renderList()}catch(err){}if(conv.id===d.dataset.del){newConv();renderChat()}}else{d.dataset.sure="1";d.textContent="Sicher?"}return}
   if(b)pick(b.dataset.id);
 }
 $("list").addEventListener("click",listClick);
+$("chat").addEventListener("scroll",updBadge,{passive:true});
+$("newb").onclick=()=>{const c=$("chat"),el=c.querySelector(`.msg[data-i="${seenIdx+1}"]`);if(el)el.scrollIntoView({block:"start",behavior:"smooth"});else c.scrollTo({top:c.scrollHeight,behavior:"smooth"})};
 function memBtnUpd(){$("memBtn").textContent="Gedächtnis: "+(memOn?"an":"aus");$("memBtn").setAttribute("aria-pressed",memOn)}
 memBtnUpd();
 $("memBtn").onclick=()=>{memOn=!memOn;try{localStorage.setItem("pi_mem",memOn?"1":"0")}catch(e){}memBtnUpd();renderList()};
