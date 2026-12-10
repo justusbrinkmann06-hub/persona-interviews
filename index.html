@@ -87,9 +87,18 @@ h4{margin:12px 0 6px;font-size:13px;font-weight:700;opacity:.75}
       <button class="btn pri" id="callBtn" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="vertical-align:-3px;margin-right:6px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.3.2 2.5.57 3.6a1 1 0 0 1-.25 1z"/></svg>Anrufen</button>
     </div>
   </header>
+  <div class="mem" id="mem" hidden></div>
 <style>
 .drawer{border-bottom:1px solid var(--line);padding:14px clamp(14px,3vw,32px);max-height:42vh;overflow-y:auto;background:var(--card)}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.mem{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px clamp(14px,3vw,32px);border-bottom:1px solid var(--line)}
+.mem>span{font-size:13px;color:var(--mut);margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 11px 3px 3px;font-size:13px;min-height:36px;color:var(--ink)}
+.chip svg{width:28px;height:28px;border-radius:50%;flex:none}
+.chip[aria-pressed=false]{opacity:.45;background:transparent}
+.who{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+.gsep{height:1px;background:var(--line);margin:6px 10px}
+@media(max-width:600px){.mem{flex-wrap:nowrap;overflow-x:auto;padding:8px 10px}.chip{flex:none}}
 @media(min-width:761px){#infoD{display:none!important}}
 </style>
   <section class="drawer" id="infoD" hidden></section>
@@ -201,6 +210,10 @@ const P=[
 {id:"irmgard",name:"Irmgard",age:85,place:"Harsewinkel",voice:"glassy",av:{e:"👵🏽",s:"#efcdb6",h:"curly",hc:"#d9d4ce",c:"#6c3b6e",a:"glasses"},facts:["Weiblich, Witwe","War Verkäuferin, jetzt Rentnerin","Hobbys: Bridge, Lesen; ist früher viel gereist","Familie ca. 30 Minuten entfernt, großes Haus","Gesundheit: Übergewicht, Arthrose","Ziel: so lange wie möglich selbstständig","Alles tut weh – eher mürrisch, beschwert sich viel","Pain point: nimmt keine Hilfe an und wird dann hektisch","Mobilität: Auto, fährt aber nicht mehr gut und nicht mehr viel, kein Bus","Stil: schick, legt Wert auf Qualität","Finanzen: ausgesorgt, gute Rente"]},
 {id:"thomas",name:"Thomas",age:38,place:"Stuttgart",voice:"rounded",av:{e:"👨🏽",s:"#d9a27c",h:"short",hc:"#3a2a20",c:"#6d8fb3",a:"none"},facts:["Männlich, verheiratet","Erzieher, angestellt","Hobbys: E-Bike fahren, Wandern","Wohnt mit seiner Frau in einer kleinen Wohnung (ca. 70 m²)","Gesundheit: Rückenprobleme, nicht besonders sportlich","Ziele: eigene Kita gründen, Haus mit Garten am Stadtrand","Liebt die Arbeit mit Kindern, freut sich morgens aufs Aufstehen, christlich","Mobilität: viel S-Bahn, kein Führerschein","Stil: C&A-Hemden, 08/15, gepflegt aber unauffällig, Preis-Leistungs-Mensch","Finanzen: nicht immer einfach, die Großstadt ist teuer, spart"]}
 ];
+const G={id:"gruppe",name:"Gruppenchat",age:0,place:"",facts:[],av:{e:"👥",c:"#3547b3"}};
+const findP=id=>id==="gruppe"?G:P.find(p=>p.id===id);
+let members=["birgit","pit","katrin","ewald"];
+try{const m=JSON.parse(localStorage.getItem("pi_members")||"null");if(Array.isArray(m)&&m.length)members=m.filter(id=>P.some(p=>p.id===id))}catch(e){}
 const DEFCTX="Wir sind Produktdesign-Studierende der MSD Münster. Projekt: eine Anziehhilfe bzw. ein Verschluss für Hosen (Arbeitstitel: Schwupp, Zack, Easy-Close, Hose-zu). Ziele: Das Produkt soll beim Tragen unauffällig sein, auch bei aktiven Bewegungen nicht spürbar, und schon von jüngeren Menschen getragen werden – damit „das hab ich schon immer so gemacht“ im Alter wegfällt. Wir wollen herausfinden, wie die Person sich an- und auszieht, was sie stört und wie sie auf unsere Ideen und Prototypen reagiert.";
 
 const $=id=>document.getElementById(id);
@@ -230,7 +243,7 @@ function av(a,id){
 
 let sampleState="wait";
 let cur=P[0], conv=null, img=null, busy=false, ctx=DEFCTX, all=[], db=null, sample=null, dict=null, tts=null, voiceOn=false, canImg=false;
-try{const s=localStorage.getItem("pi_last");if(s)cur=P.find(p=>p.id===s)||cur;voiceOn=localStorage.getItem("pi_voice")==="1"}catch(e){}
+try{const s=localStorage.getItem("pi_last");if(s)cur=findP(s)||cur;voiceOn=localStorage.getItem("pi_voice")==="1"}catch(e){}
 
 function newConv(){conv={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),persona:cur.id,created:Date.now(),updated:Date.now(),messages:[]}}
 newConv();
@@ -245,26 +258,34 @@ function histHTML(id){
 }
 function factsHTML(p){return `<ul class="facts">${p.facts.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`}
 function renderList(){
-  $("list").innerHTML=P.map(p=>{const o=opened.has(p.id),n=histOf(p.id).length;return `<div class="pi${o?" open":""}"><div class="prow"><button class="pc" data-id="${p.id}" aria-current="${p.id===cur.id}">${av(p.av)}<span><b>${p.name}, ${p.age}</b><small>${esc(p.place||"Ort offen")}${n?" · "+n+(n===1?" Interview":" Interviews"):""}</small></span></button><button class="arr" data-arr="${p.id}" aria-expanded="${o}" aria-label="Steckbrief und Interviews von ${p.name}">${CHEV}</button></div>${o?`<div class="pd"><h4>Steckbrief</h4>${factsHTML(p)}<h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(p.id)}</div></div>`:""}</div>`}).join("");
+  const go=opened.has("gruppe"),gn=histOf("gruppe").length;
+  $("list").innerHTML=`<div class="pi${go?" open":""}"><div class="prow"><button class="pc" data-id="gruppe" aria-current="${cur.id==="gruppe"}">${av(G.av)}<span><b>Gruppenchat</b><small>Mehrere Personas${gn?" · "+gn+(gn===1?" Chat":" Chats"):""}</small></span></button><button class="arr" data-arr="gruppe" aria-expanded="${go}" aria-label="Gespeicherte Gruppenchats">${CHEV}</button></div>${go?`<div class="pd"><h4>Gespeicherte Gruppenchats</h4><div class="hist">${histHTML("gruppe")}</div></div>`:""}</div><div class="gsep"></div>`+P.map(p=>{const o=opened.has(p.id),n=histOf(p.id).length;return `<div class="pi${o?" open":""}"><div class="prow"><button class="pc" data-id="${p.id}" aria-current="${p.id===cur.id}">${av(p.av)}<span><b>${p.name}, ${p.age}</b><small>${esc(p.place||"Ort offen")}${n?" · "+n+(n===1?" Interview":" Interviews"):""}</small></span></button><button class="arr" data-arr="${p.id}" aria-expanded="${o}" aria-label="Steckbrief und Interviews von ${p.name}">${CHEV}</button></div>${o?`<div class="pd"><h4>Steckbrief</h4>${factsHTML(p)}<h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(p.id)}</div></div>`:""}</div>`}).join("");
+  if(cur.id==="gruppe"){$("infoD").innerHTML=`<h4>Gespeicherte Gruppenchats</h4><div class="hist">${histHTML("gruppe")}</div>`;return}
   $("infoD").innerHTML=`<h4>Steckbrief</h4>${factsHTML(cur)}<p class="note">Ausgedachte Persona. Antworten sind Hypothesen der KI, keine echten Nutzerdaten.</p><h4>Gespeicherte Interviews</h4><div class="hist">${histHTML(cur.id)}</div>`;
 }
 function renderHead(){
   $("bigAv").innerHTML=av(cur.av).replace("<svg",'<svg class="big"');
   $("pName").textContent=cur.name;
-  $("pSub").textContent=`${cur.age} Jahre${cur.place?" · "+cur.place:""}`;
+  const grp=cur.id==="gruppe";
+  $("pSub").textContent=grp?`${members.length} ${members.length===1?"Persona":"Personas"} in der Runde`:`${cur.age} Jahre${cur.place?" · "+cur.place:""}`;
+  $("mem").hidden=!grp;
+  if(grp)$("mem").innerHTML=`<span>In der Runde:</span>`+P.map(p=>`<button class="chip" data-mem="${p.id}" aria-pressed="${members.includes(p.id)}">${av(p.av)}${p.name}</button>`).join("");
+  $("infoBtn").textContent=grp?"Gespeicherte Chats":"Steckbrief & Interviews";
+  updCall();
 }
 const SUG=["Erzählen Sie mal, wie Ihr Morgen abläuft – vom Aufstehen bis zur Haustür.","Was nervt Sie am An- und Ausziehen?","Welche Hose tragen Sie am liebsten und warum?","Würden Sie ein Hilfsmittel benutzen, wenn man es sieht?"];
 function renderChat(){
   const c=$("chat");
   if(!conv.messages.length){
+    if(cur.id==="gruppe"){c.innerHTML=`<div class="empty"><b>Gruppenchat</b>Wählt oben aus, wer in der Runde sitzt, und stellt eine Frage. Alle antworten nacheinander und reagieren aufeinander. Sprecht ihr jemanden mit Namen an, antwortet nur diese Person.</div>`;return}
     c.innerHTML=`<div class="empty"><b>Interview mit ${cur.name}</b>${cur.name} weiß nur, was im Steckbrief und im Projektkontext steht – der Rest wird beim Gespräch ausgedacht, bleibt aber in sich stimmig.</div>`;
     return;
   }
-  c.innerHTML=conv.messages.map((m,i)=>`<div class="msg ${m.role==="user"?"me":"them"}" data-i="${i}">${m.img?`<span class="tag">Bild gezeigt${m.imgName?": "+esc(m.imgName):""}</span>`:""}${m.local?`<img alt="Gezeigtes Bild" src="${m.local}">`:""}<span class="t">${esc(m.text)}</span></div>`).join("");
+  c.innerHTML=conv.messages.map((m,i)=>`<div class="msg ${m.role==="user"?"me":"them"}" data-i="${i}">${m.who&&findP(m.who)?`<span class="who">${findP(m.who).av.e} ${findP(m.who).name}</span>`:""}${m.img?`<span class="tag">Bild gezeigt${m.imgName?": "+esc(m.imgName):""}</span>`:""}${m.local?`<img alt="Gezeigtes Bild" src="${m.local}">`:""}<span class="t">${esc(m.text)}</span></div>`).join("");
   c.scrollTop=c.scrollHeight;
 }
 function pick(id){
-  cur=P.find(p=>p.id===id)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(e){}
+  cur=findP(id)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(e){}
   newConv();img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();
 }
 
@@ -297,9 +318,69 @@ Antworte jetzt als ${name} auf die letzte Frage. Gib nur ${name}s gesprochene An
 }
 
 function note(t){const d=document.createElement("div");d.className="err";d.textContent=t;$("chat").appendChild(d);$("chat").scrollTop=1e9}
+function groupPrompt(p){
+  const others=members.filter(id=>id!==p.id).map(id=>{const o=P.find(x=>x.id===id);return `- ${o.name} (${o.age}${o.place?", "+o.place:""}): ${o.facts.slice(0,3).join("; ")}`}).join("\n")||"- (niemand sonst)";
+  const hist=conv.messages.filter(x=>x.text!=="…").map(x=>x.role==="user"?"MODERATION: "+(x.img?"[zeigt ein Bild] ":"")+x.text:((findP(x.who)||{name:"?"}).name.toUpperCase()+": "+x.text)).join("\n");
+  return `Du spielst in einem Rollenspiel für ein Designprojekt die Person ${p.name}. Du sitzt in einer Gesprächsrunde (Fokusgruppe) mit anderen Personen, Studierende moderieren. Bleib vollständig in der Rolle.
+
+STECKBRIEF ${p.name} (${p.age} Jahre${p.place?", "+p.place:""}):
+${p.facts.map(f=>"- "+f).join("\n")}
+
+DIE ANDEREN IN DER RUNDE:
+${others}
+
+PROJEKTKONTEXT (warum ihr befragt werdet):
+${ctx}
+
+SO VERHÄLTST DU DICH:
+- Antworte auf Deutsch, in der Ich-Form, so wie ${p.name} wirklich redet: Alter, Herkunft, Milieu und Laune hörbar machen.
+- Reagier auf die letzte Frage UND auf das, was die anderen gerade gesagt haben: stimm zu, widersprich, frag nach, sprich sie mit Namen an. Wiederhol nicht, was schon gesagt wurde.
+- Hab Ecken und Kanten. Ihr müsst euch nicht einig sein, Generationen, Milieus und Geschmäcker dürfen aufeinanderprallen. Bleib dabei so höflich oder unhöflich, wie ${p.name} in einer echten Runde wäre.
+- Was im Steckbrief steht, ist wahr. Was fehlt, denkst du dir passend aus und bleibst dabei. Gesundheitliche Einschränkungen spielt man vor anderen eher herunter.
+- Wird ein Bild gezeigt, beschreib kurz, was du siehst, und reagier ehrlich. Erfinde keine Details, die nicht zu sehen sind.
+- Kurz: 1 bis 3 Sätze, wie in einer echten Gesprächsrunde. Keine Listen, kein Markdown, keine Sternchen.
+- Würde ${p.name} hierzu wirklich nichts sagen, antworte nur mit „—“.
+
+BISHERIGES GESPRÄCH:
+${hist}
+
+Antworte jetzt als ${p.name}. Gib nur ${p.name}s Beitrag aus, ohne Namen davor.`;
+}
+async function askGroup(text){
+  text=text.trim();if(!text&&!img)return null;
+  if(!members.length){note("Wählt oben mindestens eine Persona für die Runde aus.");return null}
+  busy=true;$("send").disabled=true;
+  const m={role:"user",text:text||"Was sagt ihr dazu?"};
+  let blob=null;
+  if(img){m.img=true;m.imgName=img.name;m.local=img.url;blob=img.blob;img=null;$("prev").hidden=true}
+  conv.messages.push(m);
+  $("inp").value="";grow();renderChat();
+  const low=" "+m.text.toLowerCase()+" ";
+  let order=members.map(id=>P.find(p=>p.id===id)).filter(Boolean);
+  const named=order.filter(p=>new RegExp("[^a-zäöüß]"+p.name.toLowerCase()+"[^a-zäöüß]").test(low));
+  if(named.length)order=named;else order=order.map(p=>[Math.random(),p]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+  for(const p of order){
+    const a={role:"assistant",who:p.id,text:"…"};conv.messages.push(a);renderChat();
+    try{
+      const opts={cache:false};if(blob&&canImg)opts.images=[blob];
+      const r=await sample(groupPrompt(p),opts);
+      const t=(r.text||"").trim().replace(/^\s*[A-ZÄÖÜa-zäöü]+:\s*/,"");
+      if(!t||/^[-–—.…\s„“"]*$/.test(t))conv.messages.splice(conv.messages.indexOf(a),1);else a.text=t;
+      renderChat();
+    }catch(e){
+      conv.messages.splice(conv.messages.indexOf(a),1);renderChat();
+      note(e&&e.code==="rate_limited"?"Kurz zu viele Anfragen – gleich nochmal versuchen.":"Antwort fehlgeschlagen"+(e&&e.code?" ("+e.code+")":"")+".");
+      break;
+    }
+  }
+  conv.updated=Date.now();save();
+  busy=false;$("send").disabled=false;
+  return true;
+}
 async function ask(text,call){
   if(!sample){note(sampleState==="none"?"KI-Antworten sind für dich hier nicht verfügbar – siehe Hinweis oben.":"Verbindung wird aufgebaut … bitte kurz warten.");return null}
   if(busy)return null;
+  if(cur.id==="gruppe")return askGroup(text);
   text=text.trim();if(!text&&!img)return null;
   busy=true;$("send").disabled=true;
   const m={role:"user",text:text||"Was sagen Sie dazu?"};
@@ -388,11 +469,11 @@ $("cMic").onclick=()=>{
 };
 $("call").addEventListener("click",e=>{if(cState==="speak"&&!e.target.closest(".cb"))$("cMic").click()});
 document.addEventListener("keydown",e=>{if(inCall&&e.code==="Space"&&!e.repeat){e.preventDefault();$("cMic").click()}});
-function updCall(){$("callBtn").hidden=!(dict&&tts&&sample)}
+function updCall(){$("callBtn").hidden=!(dict&&tts&&sample)||cur.id==="gruppe"}
 
 async function save(){
   if(!db)return;
-  try{await db.from("persona_interviews").upsert({id:conv.id,persona:conv.persona,created:conv.created,updated:conv.updated,messages:conv.messages.map(m=>({role:m.role,text:m.text,img:!!m.img,imgName:m.imgName||""}))});loadAll()}catch(e){}
+  try{await db.from("persona_interviews").upsert({id:conv.id,persona:conv.persona,created:conv.created,updated:conv.updated,messages:conv.messages.map(m=>({role:m.role,text:m.text,img:!!m.img,imgName:m.imgName||"",who:m.who||""}))});loadAll()}catch(e){}
 }
 
 function transcript(){
@@ -404,11 +485,12 @@ function grow(){const t=$("inp");t.style.height="auto";t.style.height=Math.min(t
 async function listClick(e){
   const a=e.target.closest("[data-arr]"),o=e.target.closest(".open[data-id]"),d=e.target.closest("[data-del]"),b=e.target.closest(".pc");
   if(a){const id=a.dataset.arr;opened.has(id)?opened.delete(id):opened.add(id);renderList();return}
-  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=P.find(p=>p.id===x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}conv={...x,messages:x.messages.map(m=>({...m}))};img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
+  if(o){const x=all.find(i=>i.id===o.dataset.id);if(x){if(inCall)return;cur=findP(x.persona)||cur;try{localStorage.setItem("pi_last",cur.id)}catch(err){}conv={...x,messages:x.messages.map(m=>({...m}))};if(cur.id==="gruppe"){const w=[...new Set(conv.messages.map(m=>m.who).filter(Boolean))];if(w.length)members=w}img=null;$("prev").hidden=true;tts&&tts.stop();renderList();renderHead();renderChat();$("infoD").hidden=true;$("infoBtn").setAttribute("aria-expanded","false")}return}
   if(d){if(d.dataset.sure){try{await db.from("persona_interviews").delete().eq("id",d.dataset.del);all=all.filter(x=>x.id!==d.dataset.del);renderList()}catch(err){}if(conv.id===d.dataset.del){newConv();renderChat()}}else{d.dataset.sure="1";d.textContent="Sicher?"}return}
   if(b)pick(b.dataset.id);
 }
 $("list").addEventListener("click",listClick);
+$("mem").addEventListener("click",e=>{const c=e.target.closest("[data-mem]");if(!c)return;const id=c.dataset.mem;members=members.includes(id)?members.filter(x=>x!==id):[...members,id];try{localStorage.setItem("pi_members",JSON.stringify(members))}catch(err){}renderHead()});
 $("infoD").addEventListener("click",listClick);
 $("chat").addEventListener("click",e=>{const b=e.target.closest(".sugg button");if(b)ask(b.textContent)});
 $("form").addEventListener("submit",e=>{e.preventDefault();ask($("inp").value)});
@@ -475,23 +557,40 @@ function makeDict(){
 function makeTts(){
   if(!("speechSynthesis" in window))return null;
   const ss=speechSynthesis;let voices=[];
-  const load=()=>{voices=ss.getVoices().filter(v=>/^de/i.test(v.lang))};load();ss.onvoiceschanged=load;
-  const F=/anna|petra|helena|katja|marlene|vicki|hedda|female|weiblich|sandy|shelley|flo|amala|louisa|seraphina|katharina|elke|gisela|klara|ingrid/i,M=/markus|yannick|martin|conrad|stefan|hans|male|männlich|reed|rocko|eddy|grandpa|ralf|killian|florian|bernd|christoph|kasper/i;
-  function pick(g,i){const l=voices.filter(v=>(g==="f"?F:M).test(v.name));const pool=l.length?l:voices;return pool.length?pool[i%pool.length]:null}
+  // Spaß-/Roboterstimmen von macOS ausschließen
+  const BAD=/\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|jester|organ|superstar|good news|junior|ralph|kathy|fred)\b/i;
+  const F=/\b(anna|petra|helena|katja|marlene|vicki|hedda|seraphina|amala|katharina|louisa|elke|klara|ingrid|female|weiblich|frau)\b/i;
+  const M=/\b(markus|yannick|martin|conrad|stefan|hans|killian|florian|bernd|christoph|kasper|viktor|male|männlich|mann)\b/i;
+  const score=v=>(/premium|enhanced|erweitert|natural|neural|online|siri/i.test(v.name)?10:0)+(/google/i.test(v.name)?5:0)+(v.localService?1:0);
+  const load=()=>{voices=ss.getVoices().filter(v=>/^de/i.test(v.lang)&&!BAD.test(v.name)).sort((a,b)=>score(b)-score(a))};
+  load();ss.onvoiceschanged=load;
+  function pool(g){
+    const isF=v=>F.test(v.name),isM=v=>M.test(v.name)&&!/female|weiblich/i.test(v.name);
+    let l=voices.filter(g==="f"?isF:isM);
+    if(!l.length)l=voices.filter(v=>!(g==="f"?isM(v):isF(v)));
+    if(!l.length)l=voices;
+    const top=score(l[0]||{name:""});
+    const good=l.filter(v=>score(v)>=Math.min(top,10));
+    return good.length?good:l;
+  }
+  function pick(p){if(p.n){const pref=voices.filter(v=>v.name.toLowerCase().startsWith(p.n.toLowerCase()));if(pref.length)return pref[0]}const l=pool(p.g);return l.length?l[(p.k||0)%l.length]:null}
   return{
     speak(text,o){return new Promise((res,rej)=>{
       ss.cancel();
-      const p=(o&&o.p)||{},v=pick(p.g,p.i||0);
+      const p=(o&&o.p)||{},v=pick(p);
+      const mismatch=v&&p.g==="m"&&!M.test(v.name);
       const parts=String(text).match(/[^.!?…]+[.!?…]*\s*/g)||[String(text)];
-      parts.forEach((t,k)=>{const u=new SpeechSynthesisUtterance(t.trim());u.lang="de-DE";if(v)u.voice=v;u.rate=p.rate||1;u.pitch=p.pitch||1;
+      parts.forEach((t,k)=>{const u=new SpeechSynthesisUtterance(t.trim());u.lang="de-DE";if(v)u.voice=v;u.rate=p.rate||1;u.pitch=mismatch?.8:1;
         if(k===parts.length-1)u.onend=()=>res();
         u.onerror=e=>rej({code:e.error});ss.speak(u)});
     })},
-    stop(){ss.cancel()}
+    stop(){ss.cancel()},
+    list(){return voices.map(v=>v.name+" ("+score(v)+")")}
   };
 }
 const FEM=new Set(["birgit","consti","miriam","katrin","irmgard","andrea"]);
-function vp(p){return{g:FEM.has(p.id)?"f":"m",i:P.indexOf(p),pitch:p.age>70?.85:p.age>55?.95:1.05,rate:p.age>70?.9:1}}
+const VOICE={birgit:"Anna",irmgard:"Petra",katrin:"Helena",consti:"Helena",miriam:"Anna",ewald:"Markus",juergen:"Martin",rudi:"Markus",pit:"Yannick",thomas:"Martin",andrea:"Petra"};
+function vp(p){const g=FEM.has(p.id)?"f":"m";const same=P.filter(x=>FEM.has(x.id)===(g==="f"));return{g,n:VOICE[p.id],k:same.indexOf(p),rate:p.age>75?.92:p.age<45?1.04:1}}
 
 tts=makeTts();
 ((d)=>{
